@@ -461,6 +461,7 @@ footer{text-align:center;color:var(--gold);font-size:12px;margin-top:16px;font-s
 <div class="wrap">
   <header class="hero">
     <h1>⚔ Grimoire du Joueur ⚔</h1>
+<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 11h10</div>
     <p>Ma fiche de personnage — Donjons &amp; Dragons</p>
   </header>
 
@@ -570,8 +571,9 @@ function load(){
   // jeu de départ : l'équipe de la campagne (pré-rempli)
   const _dp=DEFAULT_PARTY.map(c=>JSON.parse(JSON.stringify(c)));_dp.forEach(normChar);return _dp;
 }
+function slimForStorage(arr){return JSON.stringify(arr,(k,v)=>(typeof v==="string"&&v.startsWith("data:image"))?"":v);}
 function save(flash){
-  localStorage.setItem(KEY,JSON.stringify(data));
+  try{localStorage.setItem(KEY,slimForStorage(data));}catch(e){try{localStorage.removeItem(KEY);localStorage.setItem(KEY,slimForStorage(data));}catch(e2){if(window.__errBanner)window.__errBanner("Mémoire du téléphone pleine : la fiche ne peut pas être enregistrée ("+e2.message+")");}}
   if(flash){const f=document.getElementById("flash");f.classList.add("show");clearTimeout(window._ft);window._ft=setTimeout(()=>f.classList.remove("show"),900);}
 }
 function mod(v){const m=Math.floor((Number(v)-10)/2);return (m>=0?"+":"")+m;}
