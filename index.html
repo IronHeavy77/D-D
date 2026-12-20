@@ -492,7 +492,7 @@ footer{text-align:center;color:var(--gold);font-size:12px;margin-top:16px;font-s
 <div class="wrap">
   <header class="hero">
     <h1>⚔ Grimoire du Joueur ⚔</h1>
-<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 21h45</div>
+<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 21h50</div>
     <p>Ma fiche de personnage — Donjons &amp; Dragons</p>
   </header>
 
@@ -3166,6 +3166,19 @@ function importJSON(e){
   r.readAsText(file);e.target.value="";
 }
 
+
+// ===== Réception d'un QR de mise à jour du MJ (?s=...) =====
+(function(){try{const p=new URLSearchParams(location.search).get("s");if(!p)return;
+ const js=decodeURIComponent(escape(atob(p.replace(/-/g,"+").replace(/_/g,"/"))));const o=JSON.parse(js);
+ const c=data.find(x=>(x.nom||"").split(" ")[0]===o.n)||data.find(x=>(x.nom||"").startsWith(o.n));
+ if(!c){alert("Mise à jour reçue pour « "+o.n+" », mais ce héros n'existe pas dans l'appli.");return;}
+ c.xp=o.xp;c.po=o.po;c.pa=o.pa;c.pc=o.pc;c.gemmes=o.gm;if(o.pm)c.pvmax=o.pm;c.unite=!!o.u;if(o.t)c.tradition=o.t;if(o.s)c.sorts=o.s;if(o.pr)c.prep=o.pr;
+ if(Array.isArray(o.i)){const eq=new Set(Object.values(c.equip||{}));c.inv=o.i.map(([obj,qte,poids])=>({obj,qte,poids}));if(c.equip)Object.keys(c.equip).forEach(z=>{if(c.equip[z]&&!c.inv.some(x=>x.obj===c.equip[z]))c.equip[z]="";});}
+ ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1"].forEach(k=>localStorage.setItem(k,"1"));
+ const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
+ save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}
+ setTimeout(()=>{try{flashMsg("🔄 Fiche de "+o.n+" mise à jour par le MJ : "+o.xp+" XP, "+o.po+" po");}catch(e){}},300);
+}catch(e){alert("QR de mise à jour illisible.");}})();
 renderAll();
 applyDM();
 </script>
