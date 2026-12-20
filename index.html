@@ -492,7 +492,7 @@ footer{text-align:center;color:var(--gold);font-size:12px;margin-top:16px;font-s
 <div class="wrap">
   <header class="hero">
     <h1>⚔ Grimoire du Joueur ⚔</h1>
-<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 21h50</div>
+<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 22h00</div>
     <p>Ma fiche de personnage — Donjons &amp; Dragons</p>
   </header>
 
@@ -3168,6 +3168,25 @@ function importJSON(e){
 
 
 // ===== Réception d'un QR de mise à jour du MJ (?s=...) =====
+(function(){try{const p=new URLSearchParams(location.search).get("i");if(!p)return;
+ const txt=decodeURIComponent(escape(atob(p.replace(/-/g,"+").replace(/_/g,"/"))));const [nm,inv,sp,pr,tr]=txt.split("§");
+ const c=data.find(x=>(x.nom||"").split(" ")[0]===nm)||data.find(x=>(x.nom||"").startsWith(nm));if(!c){alert("Inventaire reçu pour « "+nm+" », mais ce héros n'existe pas dans l'appli.");return;}
+ const old=c.inv||[];
+ c.inv=(inv||"").split("|").filter(Boolean).map(t=>{let q=1,w=null,mm=t.match(/^(.*)\*(\d+)$/);if(mm){t=mm[1];q=+mm[2];}mm=t.match(/^(.*)@([\d.]+)$/);if(mm){t=mm[1];w=+mm[2];}
+   let name=t;if(/^#\d+$/.test(t)){const it=CATALOGUE[+t.slice(1)];name=it?it.nom:t;if(w===null&&it)w=Number(it.poids)||0;}
+   if(w===null){const o=old.find(x=>x.obj===name);w=o?Number(o.poids)||0:0;}return {obj:name,qte:q,poids:w};});
+ if(!c.inv.length)c.inv=[{obj:"",qte:1,poids:0}];
+ if(c.equip)Object.keys(c.equip).forEach(z=>{if(c.equip[z]&&!c.inv.some(x=>x.obj===c.equip[z]))c.equip[z]="";});
+ if(sp)c.sorts=sp.split("|").join("\n");if(pr)c.prep=pr.split("|");if(tr)c.tradition=tr;
+ ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1"].forEach(k=>localStorage.setItem(k,"1"));const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
+ save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}setTimeout(()=>{try{flashMsg("🎒 "+nm+" : inventaire et sorts mis à jour par le MJ ("+c.inv.length+" objets). Vérifie ton équipement.");}catch(e){}},300);
+}catch(e){alert("QR d'inventaire illisible.");}})();
+(function(){try{const u=new URLSearchParams(location.search).get("u");if(!u)return;const a=u.split("~");const nm=decodeURIComponent(a[0]||"");
+ const c=data.find(x=>(x.nom||"").split(" ")[0]===nm)||data.find(x=>(x.nom||"").startsWith(nm));if(!c){alert("Mise à jour reçue pour « "+nm+" », mais ce héros n'existe pas dans l'appli.");return;}
+ const v=a.slice(1).map(Number);c.xp=v[0]||0;c.po=v[1]||0;c.pa=v[2]||0;c.pc=v[3]||0;c.gemmes=v[4]||0;if(v[5])c.pvmax=v[5];c.unite=!!v[6];if(v.length>=13){["for","dex","con","int","sag","cha"].forEach((k,n)=>{if(v[7+n])c.stats[k]=v[7+n];});}
+ ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1"].forEach(k=>localStorage.setItem(k,"1"));const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
+ save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}setTimeout(()=>{try{flashMsg("🔄 "+nm+" mis à jour par le MJ : "+c.xp+" XP, "+c.po+" po");}catch(e){}},300);
+}catch(e){alert("QR de mise à jour illisible.");}})();
 (function(){try{const p=new URLSearchParams(location.search).get("s");if(!p)return;
  const js=decodeURIComponent(escape(atob(p.replace(/-/g,"+").replace(/_/g,"/"))));const o=JSON.parse(js);
  const c=data.find(x=>(x.nom||"").split(" ")[0]===o.n)||data.find(x=>(x.nom||"").startsWith(o.n));
