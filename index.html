@@ -492,7 +492,7 @@ footer{text-align:center;color:var(--gold);font-size:12px;margin-top:16px;font-s
 <div class="wrap">
   <header class="hero">
     <h1>⚔ Grimoire du Joueur ⚔</h1>
-<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 22h00</div>
+<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 22h25</div>
     <p>Ma fiche de personnage — Donjons &amp; Dragons</p>
   </header>
 
@@ -636,6 +636,9 @@ let quests=loadQuests();   // [{id,nom,date,gains:{charId:{xp,po,pa,pc,objets:[]
   if(/^Ilaya/.test(c.nom||"")&&(c.inv||[]).some(o=>o.obj===N)){if(!c.equip)c.equip={};c.equip.mainP=N;}});
  quests.forEach(q=>Object.values(q.gains||{}).forEach(g=>{g.objets=(g.objets||[]).map(x=>x===O?N:x);}));
  localStorage.setItem("dnd_rapiere_cap_v1","1");setTimeout(()=>{try{save(true);saveQuests(false);}catch(e){}},0);}catch(e){}})();
+// Styles de combat choisis : Brunehilde Défense, Geralt Combat à deux armes (verrouillés)
+(function(){try{if(localStorage.getItem("dnd_styles_v1"))return;data.forEach(c=>{if(/^Brunehilde/.test(c.nom||"")&&!c.style){c.style="defense";c.styleLocked=true;}if(/^Geralt/.test(c.nom||"")&&!c.style){c.style="deuxarmes";c.styleLocked=true;}});
+ localStorage.setItem("dnd_styles_v1","1");setTimeout(()=>{try{save(true);}catch(e){}},0);}catch(e){}})();
 // Lettre de marque : texte codé, signature et cachet pourpres
 (function(){try{const O="Lettre de marque compromettante (Capitaine pirate)",N="Lettre de marque codée (Capitaine pirate) — texte chiffré, signature et cachet pourpres";data.forEach(c=>(c.inv||[]).forEach(o=>{if(o.obj===O)o.obj=N;}));quests.forEach(q=>Object.values(q.gains||{}).forEach(g=>{g.objets=(g.objets||[]).map(x=>x===O?N:x);}));setTimeout(()=>{try{save(true);saveQuests(false);}catch(e){}},0);}catch(e){}})();
 let current=0;
@@ -2065,7 +2068,8 @@ function lockPlayerSheet(){
     // ...SAUF le champ des PV actuels (repéré par un data-attribut qu'on pose au rendu)
     if(el.getAttribute("data-pv-cur")==="1")return;
     // Setup de combat choisi par le joueur : emplacements d'équipement + style de combat restent modifiables
-    if(el.hasAttribute("data-eq") || el.hasAttribute("data-style"))return;
+    if(el.hasAttribute("data-eq"))return;
+    if(el.hasAttribute("data-style") && !(data[current]&&data[current].style))return;
     el.setAttribute("disabled","disabled");
     el.style.opacity="0.85";
   });
@@ -2094,7 +2098,7 @@ function renderAll(){
 
 // ---------- Actions ----------
 function setStyle(k){
-  const c=data[current]; c.style=k||"";
+  const c=data[current]; if(c.style){alert("🔒 Style de combat verrouillé : seul le MJ peut le modifier. Il arrive sur ton téléphone avec le QR de mise à jour.");renderSheet();lockPlayerSheet();return;} c.style=k||"";
   save(true); renderSheet();if(typeof renderDashboard==='function')renderDashboard(); lockPlayerSheet();
   const s=styleObj(k); flashMsg(s?("🛡 Style appliqué : "+s.nom+" — "+s.eff):"Style de combat retiré.");
 }
@@ -3159,7 +3163,7 @@ function importJSON(e){
       if(Array.isArray(d)&&d.length){data=d;quests=[];current=0;}
       else if(d&&Array.isArray(d.persos)){data=d.persos;quests=Array.isArray(d.quetes)?d.quetes:[];current=0;}
       else{alert("Fichier invalide.");return;}
-      try{["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1"].forEach(k=>localStorage.setItem(k,"1"));}catch(e){} /* la sauvegarde du MJ fait foi : pas de ré-ajout automatique d'XP ou de butin */
+      try{["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1","dnd_styles_v1"].forEach(k=>localStorage.setItem(k,"1"));}catch(e){} /* la sauvegarde du MJ fait foi : pas de ré-ajout automatique d'XP ou de butin */
       data.forEach(normChar);
       save();saveQuests();renderAll();flashMsg("📂 Sauvegarde importée — XP, or et objets mis à jour depuis le MJ");
     }catch(err){alert("Impossible de lire ce fichier.");}};
@@ -3168,23 +3172,47 @@ function importJSON(e){
 
 
 // ===== Réception d'un QR de mise à jour du MJ (?s=...) =====
+
+// ===== Synchro MJ → joueur en UN SEUL QR : dictionnaire commun figé (ne pas réordonner : l'ordre fait l'encodage) =====
+const SYNC_DICT={"it":[["Dague",0.5],["Bâton de combat",1.8],["Gourdin",1],["Massue",4.5],["Lance",1.4],["Marteau léger",1],["Hachette",1],["Épée courte",1],["Cimeterre",1.5],["Rapière",1],["Épée longue",1.5],["Hache d'armes",1.8],["Masse d'armes",1.8],["Marteau de guerre",1],["Morgenstern",1.8],["Fléau d'armes",0.9],["Trident",1.8],["Pique",8],["Hallebarde",2.7],["Glaive",2.7],["Épée à deux mains",2.7],["Hache à deux mains",3.2],["Maul",4.5],["Arc court",1],["Arc long",0.9],["Arbalète légère",2.3],["Arbalète lourde",8],["Arbalète de poing",1.4],["Fronde",0],["Javeline",0.9],["Dard (sarbacane)",0.5],["Flèches (×20)",0.5],["Carreaux d'arbalète (×20)",0.7],["Billes de fronde (×20)",0.7],["Fléchettes (×20)",0.25],["Armure matelassée",4],["Armure de cuir",4.5],["Armure de cuir clouté",6],["Armure de peau",5.5],["Cuirasse",9],["Demi-plate",18],["Cotte de mailles",27],["Clibanion lourd",29],["Harnois (plates)",29],["Sac d'exploration",10],["Sac de donjon",27],["Sac à dos",2.3],["Corde de chanvre (15 m)",2.3],["Corde de soie (15 m)",2.3],["Torche",0.5],["Lanterne à capote",1],["Lanterne sourde",1],["Fiole d'huile",0.5],["Bougie",0],["Grappin",1.8],["Pied-de-biche",2.3],["Marteau",1.5],["Pitons (×10)",2.3],["Échelle (3 m)",11],["Perche (3 m)",3],["Chausse-trappes (sac)",0.9],["Sac de couchage",3],["Tente (2 personnes)",9],["Chaîne (3 m)",4.5],["Menottes",3],["Cadenas",0.5],["Miroir en acier",0.25],["Longue-vue",0.5],["Loupe",0],["Sablier",0.5],["Sifflet de signalisation",0],["Flacon / fiole",0.5],["Gourde",2.3],["Outils de voleur",0.5],["Kit de déguisement",1.4],["Kit d'empoisonneur",1],["Outils d'herboriste",1.4],["Outils d'alchimiste",3.6],["Instruments de navigation",1],["Kit de soins",1.4],["Outils de forgeron",3.6],["Outils de charpentier",2.7],["Instrument de musique (luth)",1],["Jeu de dés / cartes",0],["Rations (1 jour)",0.9],["Repas à la taverne",0],["Chope de bière",0],["Bouteille de vin fin",1.5],["Nuit à l'auberge (modeste)",0],["Nuit à l'auberge (confort)",0],["Cheval de selle",0],["Cheval de trait",0],["Poney",0],["Mule",0],["Selle (équitation)",11],["Sacoches de selle",3.6],["Chariot",180],["Barque",45],["Potion de soins",0.25],["Potion de soins supérieurs",0.25],["Potion de soins (grande)",0.25],["Potion d'escalade",0.25],["Potion de respiration aquatique",0.25],["Potion de force de géant (colline)",0.25],["Antitoxine",0],["Feu grégeois (flacon)",0.5],["Acide (flacon)",0.5],["Eau bénite (flacon)",0.5],["Parchemin (sort niv.1)",0],["Parchemin (sort niv.2)",0],["Arme +1",1.5],["Armure +1",0],["Bouclier +1",2.7],["Cape elfique",0.5],["Bottes elfiques",0.5],["Bottes de pas rapide",0.5],["Anneau de protection",0],["Amulette de santé",0],["Sac sans fond",7],["Sacoche à malices",0.25],["Pierre d'alarme",0],["Fiole de poison (basique)",0],["Fouet",1.4],["Rapière de duel (estoc)",1],["Cimeterre à deux lames",2.7],["Katana (épée longue exotique)",1.5],["Kama / faucille",0.9],["Nunchaku",0.9],["Bâton-bô ferré",1.8],["Lance d'arçon",2.7],["Filet",1.4],["Boomerang",0.5],["Chakram",0.5],["Potion de vol",0.25],["Potion d'invisibilité",0.25],["Potion de résistance",0.25],["Potion d'héroïsme",0.25],["Huile de feu ardent",0.25],["Sachet de poussière de disparition",0],["Arme +2",1.5],["Armure +2",0],["Épée courte de vivacité",1],["Lame ardente",1.5],["Arc de chasse +1",0.9],["Bouclier de parade +2",2.7],["Bottes de lévitation",0.5],["Gants de force d'ogre",0.5],["Cape de protection contre les flèches",0.5],["Circlet de compréhension des langues",1.4],["Collier de boules de feu",0.25],["Baguette de projectiles magiques",0.5],["Pierre ioun (protection)",0],["Corde d'escalade enchantée",1.4],["Fiole d'eau de vie (rare)",0.25],["Poison (injure, basique)",0],["Poison de vipère (puissant)",0],["Herbe de soin (soin naturel)",0],["Targe (rondache)",1.5],["Bouclier",2.7],["Écu (bouclier lourd)",4],["Pavois",8],["Coiffe de cuir",0.5],["Casque de fer",1.5],["Heaume lourd",3],["Heaume ailé (prestige)",1.5],["Casque à cornes",2],["Diadème de vigilance",0],["Circlet d'intelligence",0],["Couronne de commandement",0.5],["Vêtements communs",1.4],["Vêtements de voyage",1.8],["Vêtements chauds",1.8],["Vêtements fins",3],["Vêtements d'apparat (fête)",1.8],["Habits de noble",2],["Robe de cérémonie",1.5],["Tenue de prêtre / robe monastique",1.8],["Manteau de voyage",1.8],["Bottes de cuir",0.5],["Gants de cuir",0.2],["Chapeau / coiffe",0.2],["Costume (déguisement)",1.8],["Armure de cuir clouté +1",6],["Demi-plate +1",18],["Cotte de mailles +1",25],["Harnois +1",30],["Anneau de protection +1",0],["Cape de protection +1",0.5],["Diadème de protection +1",0.2],["Cape de protection +1 « Voile du Brumeux »",0.5],["Heaume lourd de Clairvoyance",3],["Cuir clouté +1 « Peau-de-Requin »",6],["Diadème de protection +1 « Couronne de corail »",0.2],["Anneau de protection +1 « Dent de Kraken »",0],["Broche de protection +1 « Œil de la Marée »",0],["Arbalète de poing des cales",1.5],["Javelines de harponneur (×4)",3.6],["Fronde de mousse + 20 billes",0.5],["Boucle d'oreille en or terni",0],["Boussole sans aiguille",0.2],["Masque de carnaval vénitien",0.2],["Chope en étain gravée d'une sirène",0.5],["Médaillon d'amiral (vide)",0.1],["10 fléchettes",0.1],["Sac d'exploration (sac à dos, couchage, gamelle…)",10],["Insigne de grade (militaire)",0],["Jeu de dés en os",0],["Uniforme et écharpe pourpre de la coalition (déguisement)",1.8],["Bouclier en bois",2.7],["Focaliseur druidique (bâton)",1],["5 javelines",0.9],["Symbole sacré",0.5],["Outils d'artisan",2.5],["Lettre de marque codée (Capitaine pirate) — texte chiffré, signature et cachet pourpres",0],["Épée courte (seconde)",0.75],["Arc long + 20 flèches",0.9],["Bâton de marche",1.8],["Arc court + 20 flèches",0.9],["Dague (seconde)",0.25],["Sac de cambriolage",5],["Rapière du Capitaine +1",1],["Masque d'officier des légions pourpres (déguisement, inerte)",1]],"sp":["Trait de feu","Rayon de givre","Prestidigitation","Lumière","Poigne électrique","Druidisme","Flamme sacrée","Réparation","Épargne (Stabilisation)","Assistance","Projectile magique","Bouclier (sort)","Soins (Mot de guérison)","Soins","Injonction","Châtiment calcinant","Charme-personne","Vague tonnante","Nappe de brouillard","Lueurs féeriques","Détection de la magie","Saut","Baies nourricières","Protection contre le mal et le bien","Frappe piégeuse","Immobilisation de personne","Rayon ardent","Toile","Invisibilité","Arme spirituelle","Aide","Peau d'écorce","Flou","Boule de feu","Éclair","Contresort","Vol","Dissipation de la magie","Mot de guérison de groupe","Esprits gardiens","Revigorer","Mot de guérison","Amitié avec les animaux","Communication avec les animaux","Gourdin magique","Pattes d'araignée","Fléau","Marque du chasseur"]};
+const SYNC_SLOTS=["tete","torse","mainP","mainS","bottes","cape","vetements","bijou1","bijou2"];
+function _senc(s){return encodeURIComponent(s||"").replace(/[-_.!~*'()]/g,ch=>"%"+ch.charCodeAt(0).toString(16).toUpperCase());}
+(function(){try{const z=new URLSearchParams(location.search).get("z");if(!z)return;const f=z.split("~");const nm=decodeURIComponent(f[0]||"");
+ const c=data.find(x=>(x.nom||"").split(" ")[0]===nm)||data.find(x=>(x.nom||"").startsWith(nm));if(!c){alert("Mise à jour reçue pour « "+nm+" », mais ce héros n'existe pas dans l'appli.");return;}
+ const n=k=>Number(f[k])||0;c.xp=n(1);c.po=n(2);c.pa=n(3);c.pc=n(4);c.gemmes=n(5);if(n(6))c.pvmax=n(6);c.unite=!!n(7);if(c.pv>c.pvmax)c.pv=c.pvmax;
+ if(!c.stats)c.stats={};["for","dex","con","int","sag","cha"].forEach((k,i)=>{if(n(8+i))c.stats[k]=n(8+i);});
+ const old=c.inv||[];
+ c.inv=(f[14]||"").split("_").filter(Boolean).map(t=>{let q=1;const mq=t.match(/^(.*)\*(\d+)$/);if(mq){t=mq[1];q=+mq[2];}
+   if(t[0]==="!"){const p=t.split("!");const name=decodeURIComponent(p[1]||"");return {obj:name,qte:q,poids:(Number(p[2])||0)/100};}
+   const e=SYNC_DICT.it[parseInt(t,36)];const name=e?e[0]:t;const o=old.find(x=>x.obj===name);return {obj:name,qte:q,poids:o?Number(o.poids)||0:(e?e[1]:0)};});
+ if(!c.inv.length)c.inv=[{obj:"",qte:1,poids:0}];
+ const SL=(f[15]||"").split("_").filter(Boolean).map(t=>t[0]==="!"?decodeURIComponent(t.slice(1)):(SYNC_DICT.sp[parseInt(t,36)]||""));
+ c.sorts=SL.filter(Boolean).join("\n");
+ if(f[16]!=="-")c.prep=(f[16]||"").split("_").filter(Boolean).map(t=>SL[parseInt(t,36)]).filter(Boolean);
+ const tr=decodeURIComponent(f[17]||"");if(tr)c.tradition=tr;
+ const E=(f[18]||"").split("_");if(!c.equip)c.equip={};SYNC_SLOTS.forEach((zk,i)=>{const t=E[i];c.equip[zk]=(t!==undefined&&t!=="")?((c.inv[parseInt(t,36)]||{}).obj||""):"";});
+ const sty=decodeURIComponent(f[19]||"");if(sty)c.style=sty;
+ ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1","dnd_styles_v1"].forEach(k=>localStorage.setItem(k,"1"));const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
+ save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}
+ setTimeout(()=>{try{flashMsg("🔄 "+nm+" mis à jour par le MJ : "+c.xp+" XP, "+c.po+" po, "+c.inv.length+" objets, "+SL.length+" sorts");}catch(e){}},300);
+}catch(e){alert("QR de mise à jour illisible.");}})();
 (function(){try{const p=new URLSearchParams(location.search).get("i");if(!p)return;
  const txt=decodeURIComponent(escape(atob(p.replace(/-/g,"+").replace(/_/g,"/"))));const [nm,inv,sp,pr,tr]=txt.split("§");
  const c=data.find(x=>(x.nom||"").split(" ")[0]===nm)||data.find(x=>(x.nom||"").startsWith(nm));if(!c){alert("Inventaire reçu pour « "+nm+" », mais ce héros n'existe pas dans l'appli.");return;}
  const old=c.inv||[];
- c.inv=(inv||"").split("|").filter(Boolean).map(t=>{let q=1,w=null,mm=t.match(/^(.*)\*(\d+)$/);if(mm){t=mm[1];q=+mm[2];}mm=t.match(/^(.*)@([\d.]+)$/);if(mm){t=mm[1];w=+mm[2];}
+ if(inv!=="-"){c.inv=(inv||"").split("|").filter(Boolean).map(t=>{let q=1,w=null,mm=t.match(/^(.*)\*(\d+)$/);if(mm){t=mm[1];q=+mm[2];}mm=t.match(/^(.*)@([\d.]+)$/);if(mm){t=mm[1];w=+mm[2];}
    let name=t;if(/^#\d+$/.test(t)){const it=CATALOGUE[+t.slice(1)];name=it?it.nom:t;if(w===null&&it)w=Number(it.poids)||0;}
    if(w===null){const o=old.find(x=>x.obj===name);w=o?Number(o.poids)||0:0;}return {obj:name,qte:q,poids:w};});
  if(!c.inv.length)c.inv=[{obj:"",qte:1,poids:0}];
- if(c.equip)Object.keys(c.equip).forEach(z=>{if(c.equip[z]&&!c.inv.some(x=>x.obj===c.equip[z]))c.equip[z]="";});
+ if(c.equip)Object.keys(c.equip).forEach(z=>{if(c.equip[z]&&!c.inv.some(x=>x.obj===c.equip[z]))c.equip[z]="";});}
  if(sp)c.sorts=sp.split("|").join("\n");if(pr)c.prep=pr.split("|");if(tr)c.tradition=tr;
- ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1"].forEach(k=>localStorage.setItem(k,"1"));const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
- save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}setTimeout(()=>{try{flashMsg("🎒 "+nm+" : inventaire et sorts mis à jour par le MJ ("+c.inv.length+" objets). Vérifie ton équipement.");}catch(e){}},300);
+ ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1","dnd_styles_v1"].forEach(k=>localStorage.setItem(k,"1"));const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
+ save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}setTimeout(()=>{try{flashMsg(inv!=="-"?"🎒 "+nm+" : inventaire mis à jour par le MJ ("+c.inv.length+" objets). Vérifie ton équipement.":"🔮 "+nm+" : sorts mis à jour par le MJ.");}catch(e){}},300);
 }catch(e){alert("QR d'inventaire illisible.");}})();
 (function(){try{const u=new URLSearchParams(location.search).get("u");if(!u)return;const a=u.split("~");const nm=decodeURIComponent(a[0]||"");
  const c=data.find(x=>(x.nom||"").split(" ")[0]===nm)||data.find(x=>(x.nom||"").startsWith(nm));if(!c){alert("Mise à jour reçue pour « "+nm+" », mais ce héros n'existe pas dans l'appli.");return;}
  const v=a.slice(1).map(Number);c.xp=v[0]||0;c.po=v[1]||0;c.pa=v[2]||0;c.pc=v[3]||0;c.gemmes=v[4]||0;if(v[5])c.pvmax=v[5];c.unite=!!v[6];if(v.length>=13){["for","dex","con","int","sag","cha"].forEach((k,n)=>{if(v[7+n])c.stats[k]=v[7+n];});}
- ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1"].forEach(k=>localStorage.setItem(k,"1"));const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
+ ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1","dnd_styles_v1"].forEach(k=>localStorage.setItem(k,"1"));const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
  save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}setTimeout(()=>{try{flashMsg("🔄 "+nm+" mis à jour par le MJ : "+c.xp+" XP, "+c.po+" po");}catch(e){}},300);
 }catch(e){alert("QR de mise à jour illisible.");}})();
 (function(){try{const p=new URLSearchParams(location.search).get("s");if(!p)return;
@@ -3193,7 +3221,7 @@ function importJSON(e){
  if(!c){alert("Mise à jour reçue pour « "+o.n+" », mais ce héros n'existe pas dans l'appli.");return;}
  c.xp=o.xp;c.po=o.po;c.pa=o.pa;c.pc=o.pc;c.gemmes=o.gm;if(o.pm)c.pvmax=o.pm;c.unite=!!o.u;if(o.t)c.tradition=o.t;if(o.s)c.sorts=o.s;if(o.pr)c.prep=o.pr;
  if(Array.isArray(o.i)){const eq=new Set(Object.values(c.equip||{}));c.inv=o.i.map(([obj,qte,poids])=>({obj,qte,poids}));if(c.equip)Object.keys(c.equip).forEach(z=>{if(c.equip[z]&&!c.inv.some(x=>x.obj===c.equip[z]))c.equip[z]="";});}
- ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1"].forEach(k=>localStorage.setItem(k,"1"));
+ ["dnd_geralt_hm_v1", "dnd_ilaya_outils_v1", "dnd_prep_v1", "dnd_q4_erebos_v1", "dnd_q4_erebos_v2", "dnd_q4_erebos_v3", "dnd_q5_capture_v1", "dnd_q5_fin_v1", "dnd_rapiere_cap_v1","dnd_styles_v1"].forEach(k=>localStorage.setItem(k,"1"));
  const idx=data.indexOf(c);playerIdx=idx;current=idx;try{localStorage.setItem("dnd_player_idx",String(idx));}catch(e){}
  save(true);try{history.replaceState(null,"",location.pathname);}catch(e){}
  setTimeout(()=>{try{flashMsg("🔄 Fiche de "+o.n+" mise à jour par le MJ : "+o.xp+" XP, "+o.po+" po");}catch(e){}},300);
