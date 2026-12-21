@@ -492,7 +492,7 @@ footer{text-align:center;color:var(--gold);font-size:12px;margin-top:16px;font-s
 <div class="wrap">
   <header class="hero">
     <h1>⚔ Grimoire du Joueur ⚔</h1>
-<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 20/12 — 22h25</div>
+<div id="app_version" style="text-align:center;font:bold 13px sans-serif;color:#b8904a;margin:-4px 0 6px">Version du 21/12 — 18h10</div>
     <p>Ma fiche de personnage — Donjons &amp; Dragons</p>
   </header>
 
@@ -1049,18 +1049,19 @@ function prepHTML(c){if(!prepClass(c))return "";
 function progressionTreeHTML(c){
   const cur=levelFromXP(c.xp);
   let h='<div class="ptree">';
-  for(let lv=1; lv<=5; lv++){
+  const _top=Math.min(20,Math.max(5,cur+1));
+  for(let lv=1; lv<=_top; lv++){
     const g=classGain(c.classe,lv);
     const asi=(lv%4===0);
-    const state = lv<cur?"done" : (lv===cur?"current" : "future");
+    const state = lv<cur?"done" : (lv===cur?"current" : "future");const _nx=(lv===cur+1);
     const items=[];
     if(g)items.push(g);
     if(asi && !(g||"").toLowerCase().includes("asi") && !(g||"").toLowerCase().includes("amélioration"))items.push("Amélioration de caractéristique (ASI)");
     const _tg=traditionGain(c,lv); if(_tg)items.push(_tg);
     const label = items.length?items.join(" ; "):"(pas de gain majeur)";
-    h+=`<div class="pt-row ${state}"><div class="pt-lv">Niv ${lv}${lv===cur?' ◀':''}</div><div class="pt-txt">${featLinks(label,c)}</div></div>`;
+    h+=`<div class="pt-row ${state}"><div class="pt-lv">Niv ${lv}${lv===cur?' ◀':''}${_nx?' <span class="tiny" style="color:#8a2020">prochain (${XP_TABLE[lv-1]} XP)</span>':''}</div><div class="pt-txt">${featLinks(label,c)}</div></div>`;
   }
-  traditionLevels(c).filter(x=>x>5).forEach(lv=>{const state=lv<cur?"done":(lv===cur?"current":"future");h+=`<div class="pt-row ${state}"><div class="pt-lv">Niv ${lv}${lv===cur?' ◀':''}</div><div class="pt-txt">${featLinks(traditionGain(c,lv),c)} <span class="tiny">(tradition)</span></div></div>`;});
+  traditionLevels(c).filter(x=>x>_top).forEach(lv=>{const state=lv<cur?"done":(lv===cur?"current":"future");h+=`<div class="pt-row ${state}"><div class="pt-lv">Niv ${lv}${lv===cur?' ◀':''}</div><div class="pt-txt">${featLinks(traditionGain(c,lv),c)} <span class="tiny">(tradition)</span></div></div>`;});
   h+='</div><div class="tiny" style="margin-top:4px">◀ niveau actuel · vert = acquis · gris = à venir. Sorts/emplacements évoluent avec le niveau.</div>';
   return h;
 }
